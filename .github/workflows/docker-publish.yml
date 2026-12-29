@@ -5,7 +5,7 @@ on:
     branches: [main]
     tags: ["v*.*.*"]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 env:
@@ -13,7 +13,7 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 concurrency:
-  group: docker-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha || github.ref }}
+  group: docker-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -83,3 +83,9 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max' || '' }}
+
+      - name: Draft PR gate
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true }}
+        run: |
+          echo "::error::PR en borrador: marca la PR como lista para revisión para ejecutar CI completa y obtener CI verde."
+          exit 1
